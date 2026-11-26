@@ -160,8 +160,32 @@ function tarjetaTarea(t) {
   const lugar = [t.empresa, t.pueblo].filter(Boolean).join(" · ");
   const antigua = t.fecha < sumarDias(hoyISO(), -1) ? `<span class="antigua">De ${t.estado === "pospuesta" ? "otro día" : fechaCorta(t.fecha)}</span> ` : "";
   const botones = [];
+  const paradas = Array.isArray(t.paradas) ? t.paradas.filter((p) => p && (p.direccion || p.nombre)) : [];
+  const mapa = (dir) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dir)}&travelmode=driving`;
+  let htmlParadas = "";
+  if (paradas.length) {
+    htmlParadas = `<ol class="paradas">${paradas.map((p, i) => `
+      <li class="parada">
+        <div class="parada-num">${i + 1}</div>
+        <div class="parada-info">
+          <div class="parada-nombre">${esc(p.nombre || "Parada " + (i + 1))}</div>
+          ${p.direccion ? `<div class="parada-dir">📍 ${esc(p.direccion)}</div>` : ""}
+          ${p.nota ? `<div class="parada-dir">${esc(p.nota)}</div>` : ""}
+          <div class="parada-botones">
+            ${p.direccion ? `<a class="boton pequeno principal" target="_blank" rel="noopener" href="${mapa(p.direccion)}">🗺️ Cómo llegar</a>` : ""}
+            ${p.telefono ? `<a class="boton pequeno" href="tel:${esc(String(p.telefono).replace(/\s/g, ""))}">📞 Llamar</a>` : ""}
+          </div>
+        </div>
+      </li>`).join("")}</ol>`;
+    const conDir = paradas.filter((p) => p.direccion);
+    if (conDir.length > 1) {
+      const destino = conDir[conDir.length - 1].direccion;
+      const puntos = conDir.slice(0, -1).map((p) => p.direccion).join("|");
+      botones.push(`<a class="boton principal" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}&waypoints=${encodeURIComponent(puntos)}&travelmode=driving">🚗 Ver la ruta completa (${conDir.length} paradas)</a>`);
+    }
+  }
   if (t.telefono) botones.push(`<a class="boton principal" href="tel:${esc(t.telefono.replace(/\s/g, ""))}">📞 Llamar ahora</a>`);
-  if (t.direccion) botones.push(`<a class="boton ${t.telefono ? "" : "principal"}" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.direccion)}">🗺️ Cómo llegar</a>`);
+  if (t.direccion && !paradas.length) botones.push(`<a class="boton ${t.telefono ? "" : "principal"}" target="_blank" rel="noopener" href="${mapa(t.direccion)}">🗺️ Cómo llegar</a>`);
   if (t.enlace) botones.push(`<a class="boton ${t.telefono || t.direccion ? "" : "principal"}" target="_blank" rel="noopener" href="${esc(t.enlace)}">🌐 Abrir la página</a>`);
   botones.push(`<button class="boton ayuda" data-accion="ayuda" data-id="${t.id}">🙋 Pedir ayuda a Daniel</button>`);
 
@@ -184,7 +208,8 @@ function tarjetaTarea(t) {
     </div>
     ${t.descripcion ? `<div class="tarea-texto">${esc(t.descripcion).replace(/\n/g, "<br>")}</div>` : ""}
     ${t.horario ? `<div class="tarea-texto">🕒 ${esc(t.horario)}</div>` : ""}
-    ${t.direccion ? `<div class="tarea-texto">📍 ${esc(t.direccion)}</div>` : ""}
+    ${t.direccion && !paradas.length ? `<div class="tarea-texto">📍 ${esc(t.direccion)}</div>` : ""}
+    ${htmlParadas}
     ${t.guion ? `<details class="guion"><summary>💬 Qué decir</summary><p>${esc(t.guion)}</p></details>` : ""}
     <div class="acciones">${botones.join("")}</div>
     ${estado}
@@ -428,7 +453,7 @@ window.pasoAPaso = {
     const res = { tareasNuevas: 0, candidaturas: 0, informe: false, aviso: null, errores: [] };
     if (datos.tareas?.length) {
       const base = { descripcion: null, empresa: null, pueblo: null, direccion: null, horario: null, telefono: null,
-        enlace: null, guion: null, prioridad: 3, opcional: false, origen: null };
+        enlace: null, guion: null, prioridad: 3, opcional: false, origen: null, paradas: null };
       const filas = datos.tareas.map((t) => ({ ...base, ...t }));
       const { data, error } = await sb.from("tareas").upsert(filas, { onConflict: "clave", ignoreDuplicates: true }).select("id");
       if (error) res.errores.push("tareas: " + error.message); else res.tareasNuevas = data.length;

@@ -194,3 +194,13 @@ dialog .boton { width: 100%; }
 }
 
 .boton.ayuda { color: var(--azul); border-color: #c9d8e6; background: var(--azul-claro); }
+
+/* Rutas con varias paradas */
+.paradas { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.parada { display: flex; gap: 12px; background: var(--fondo); border-radius: 14px; padding: 12px; }
+.parada-num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--tierra); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.parada-info { flex: 1; min-width: 0; }
+.parada-nombre { font-weight: 800; font-size: 19px; }
+.parada-dir { color: var(--suave); font-size: 16px; margin-top: 2px; }
+.parada-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.parada-botones .boton { flex: 1; min-width: 130px; }
