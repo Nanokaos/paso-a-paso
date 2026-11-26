@@ -1,6 +1,6 @@
 // Paso a paso — lógica de la app
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SUPABASE_URL, SUPABASE_KEY, FUNCION_AVISAR } from "./config.js?v=7";
+import { SUPABASE_URL, SUPABASE_KEY, FUNCION_AVISAR } from "./config.js?v=8";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "paso-a-paso-sesion" },
@@ -222,6 +222,7 @@ function tarjetaTarea(t) {
   if (t.direccion && !paradas.length) botones.push(`<a class="boton ${t.telefono ? "" : "principal"}" target="_blank" rel="noopener" href="${mapa(t.direccion)}">🗺️ Cómo llegar</a>`);
   if (t.enlace) botones.push(`<a class="boton ${t.telefono || t.direccion ? "" : "principal"}" target="_blank" rel="noopener" href="${esc(t.enlace)}">🌐 Abrir la página</a>`);
   if (t.tipo !== "hecho") botones.push(`<button class="boton ayuda" data-accion="ayuda" data-id="${t.id}">🙋 Pedir ayuda a Daniel</button>`);
+  if (t.tipo === "hecho" && /infojobs/i.test(t.origen || "")) botones.push(`<button class="boton" data-ir="candidaturas">📋 Ver dónde te he apuntado</button>`);
 
   let estado;
   if (t.tipo === "hecho") {
@@ -456,6 +457,12 @@ function pintarCandidaturas() {
       <div class="cand-empresa">${esc([c.empresa, c.localidad].filter(Boolean).join(" · "))}</div>
       ${c.jornada || c.salario ? `<div class="suave" style="font-size:16px">${esc([c.jornada, c.salario].filter(Boolean).join(" · "))}</div>` : ""}
       ${c.ultima_novedad ? `<div style="font-size:16px">📌 ${esc(c.ultima_novedad)}</div>` : ""}
+      ${c.detalle ? `<details class="guion"><summary>📋 Qué es este trabajo</summary><p>${esc(c.detalle)}</p></details>` : ""}
+      ${c.si_llaman || (Array.isArray(c.preguntas) && c.preguntas.length) ? `<details class="guion si-llaman"><summary>📞 Si te llaman de aquí</summary>
+        ${c.si_llaman ? `<p>${esc(c.si_llaman)}</p>` : ""}
+        ${Array.isArray(c.preguntas) && c.preguntas.length ? `<div class="preguntas">${c.preguntas.map((q) => `
+          <div class="pregunta"><div class="p-q">❓ ${esc(q.pregunta || "")}</div><div class="p-r">💬 ${esc(q.respuesta || "")}</div></div>`).join("")}</div>` : ""}
+      </details>` : ""}
       <div class="cand-pie">
         <span class="estado ${claseEstado(c.estado)}">${esc(c.estado)}</span>
         <span class="suave">${esc(c.fuente)}${c.fecha_inscripcion ? " · " + fechaCorta(c.fecha_inscripcion) : ""}</span>
@@ -525,6 +532,11 @@ $$(".menu button").forEach((b) => b.addEventListener("click", () => {
   $$("main .vista").forEach((v) => v.classList.toggle("oculto", v.id !== "vista-" + vistaActual));
   window.scrollTo({ top: 0 });
 }));
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ir]");
+  if (b) document.querySelector(`.menu button[data-vista="${b.dataset.ir}"]`)?.click();
+});
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden && yo) { pintarCabecera(); cargarDatos(); } });
 

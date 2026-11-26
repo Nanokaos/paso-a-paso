@@ -212,3 +212,10 @@ dialog .boton { width: 100%; }
 .parada-estado .deshacer { font: inherit; font-size: 15px; background: none; border: none; color: var(--suave); text-decoration: underline; cursor: pointer; }
 .parada-botones .b-hecho { background: var(--verde); border-color: var(--verde); color: #fff; }
 .parada-botones .b-no { color: var(--rojo); }
+
+.si-llaman { background: var(--azul-claro); }
+.si-llaman summary { color: var(--azul); }
+.preguntas { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+.pregunta { background: #fff; border-radius: 12px; padding: 10px 12px; }
+.p-q { font-weight: 800; }
+.p-r { margin-top: 4px; }
