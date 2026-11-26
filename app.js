@@ -1,6 +1,6 @@
 // Paso a paso — lógica de la app
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SUPABASE_URL, SUPABASE_KEY, FUNCION_AVISAR } from "./config.js";
+import { SUPABASE_URL, SUPABASE_KEY, FUNCION_AVISAR } from "./config.js?v=6";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "paso-a-paso-sesion" },

@@ -1,6 +1,6 @@
 // Service worker de "Paso a paso": funciona sin conexión (interfaz) y muestra los avisos.
-const CACHE = "paso-a-paso-v5";
-const ARCHIVOS = ["./", "./index.html", "./styles.css", "./app.js", "./config.js", "./manifest.webmanifest",
+const CACHE = "paso-a-paso-v6";
+const ARCHIVOS = ["./", "./index.html", "./styles.css?v=6", "./app.js?v=6", "./config.js?v=6", "./manifest.webmanifest",
   "./icons/icono-192.png", "./icons/icono-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -19,7 +19,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((r) => { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); return r; })
       .catch(() => caches.match(e.request).then((r) => r || caches.match("./index.html"))),
   );
