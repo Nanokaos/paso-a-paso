@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Paso a paso</title>
+  <meta name="theme-color" content="#4f7a5a">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icono-192.png">
+  <link rel="apple-touch-icon" href="icons/icono-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Detalle de naturaleza: ramita discreta en la cabecera -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="hoja" viewBox="0 0 64 64">
+        <path d="M54 8C30 8 12 22 12 42c0 5 1 9 3 13 3-12 11-24 25-31-11 9-17 19-20 32 4 1 7 2 11 2 20 0 27-22 23-50z" fill="currentColor"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- PANTALLA DE ENTRADA -->
+  <section id="vista-login" class="vista oculto">
+    <div class="login-caja">
+      <svg class="login-hoja"><use href="#hoja"/></svg>
+      <h1>Paso a paso</h1>
+      <p class="suave">Tu plan de cada día para encontrar trabajo</p>
+      <form id="form-login">
+        <label>Correo
+          <input type="email" id="login-email" autocomplete="username" required inputmode="email">
+        </label>
+        <label>Contraseña
+          <input type="password" id="login-pass" autocomplete="current-password" required>
+        </label>
+        <button class="boton grande principal" type="submit">Entrar</button>
+        <p id="login-error" class="error oculto"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- APLICACIÓN -->
+  <div id="app" class="oculto">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p id="saludo" class="saludo">Hola</p>
+        <p id="fecha-hoy" class="fecha"></p>
+      </div>
+      <svg class="cabecera-hoja"><use href="#hoja"/></svg>
+    </header>
+
+    <div id="avisos-barra" class="barra-ayuda oculto">
+      <span>🔔 Activa los avisos para enterarte de tu plan cada día</span>
+      <button id="btn-avisos" class="boton pequeno principal">Activar avisos</button>
+    </div>
+    <div id="instalar-barra" class="barra-ayuda oculto">
+      <span>📲 Pon la app en la pantalla de inicio</span>
+      <button id="btn-instalar" class="boton pequeno principal">Instalar</button>
+    </div>
+
+    <main>
+      <!-- HOY -->
+      <section id="vista-hoy" class="vista">
+        <div id="resumen-dia" class="tarjeta resumen oculto"></div>
+        <div id="lista-tareas"></div>
+        <details id="hechas" class="hechas oculto">
+          <summary>Lo que ya has hecho hoy</summary>
+          <div id="lista-hechas"></div>
+        </details>
+        <div id="animo" class="animo oculto"></div>
+      </section>
+
+      <!-- CANDIDATURAS -->
+      <section id="vista-candidaturas" class="vista oculto">
+        <h2 class="titulo-vista">Dónde estás apuntada</h2>
+        <div id="resumen-cand" class="chips-resumen"></div>
+        <div id="lista-cand"></div>
+      </section>
+
+      <!-- INFORME -->
+      <section id="vista-informe" class="vista oculto">
+        <h2 class="titulo-vista">Informe del día</h2>
+        <div id="informe"></div>
+      </section>
+
+      <!-- DANIEL -->
+      <section id="vista-daniel" class="vista oculto">
+        <h2 class="titulo-vista">Panel de Daniel</h2>
+        <div id="panel-daniel"></div>
+      </section>
+    </main>
+
+    <nav class="menu">
+      <button data-vista="hoy" class="activo"><span class="ic">🌿</span>Hoy</button>
+      <button data-vista="candidaturas"><span class="ic">📋</span>Apuntada</button>
+      <button data-vista="informe"><span class="ic">📰</span>Informe</button>
+      <button data-vista="daniel" class="solo-admin oculto"><span class="ic">⚙️</span>Daniel</button>
+    </nav>
+  </div>
+
+  <!-- Ventana "No se puede" -->
+  <dialog id="dlg-motivo">
+    <h3>¿Qué ha pasado?</h3>
+    <div class="motivos">
+      <button data-motivo="Estaba cerrado">Estaba cerrado</button>
+      <button data-motivo="No me lo cogen">No me lo cogen</button>
+      <button data-motivo="Ya no buscan a nadie">Ya no buscan a nadie</button>
+      <button data-motivo="No me interesa">No me interesa</button>
+      <button data-motivo="No he podido ir">No he podido ir</button>
+      <button data-motivo="Otro motivo">Otro motivo</button>
+    </div>
+    <button class="boton" id="dlg-cancelar">Volver</button>
+  </dialog>
+
+  <div id="toast" class="toast oculto"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
