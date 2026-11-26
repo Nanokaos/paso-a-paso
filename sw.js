@@ -1,5 +1,5 @@
 // Service worker de "Paso a paso": funciona sin conexión (interfaz) y muestra los avisos.
-const CACHE = "paso-a-paso-v1";
+const CACHE = "paso-a-paso-v2";
 const ARCHIVOS = ["./", "./index.html", "./styles.css", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icons/icono-192.png", "./icons/icono-512.png"];
 

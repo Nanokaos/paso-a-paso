@@ -167,7 +167,7 @@ function hechasHoy() {
 function tarjetaTarea(t) {
   const tipo = TIPOS[t.tipo] || TIPOS.otro;
   const lugar = [t.empresa, t.pueblo].filter(Boolean).join(" · ");
-  const antigua = t.fecha < hoyISO() ? `<span class="antigua">De ${t.estado === "pospuesta" ? "otro día" : fechaCorta(t.fecha)}</span> ` : "";
+  const antigua = t.fecha < sumarDias(hoyISO(), -1) ? `<span class="antigua">De ${t.estado === "pospuesta" ? "otro día" : fechaCorta(t.fecha)}</span> ` : "";
   const botones = [];
   if (t.telefono) botones.push(`<a class="boton principal" href="tel:${esc(t.telefono.replace(/\s/g, ""))}">📞 Llamar ahora</a>`);
   if (t.direccion) botones.push(`<a class="boton ${t.telefono ? "" : "principal"}" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.direccion)}">🗺️ Cómo llegar</a>`);
