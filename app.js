@@ -141,16 +141,17 @@ function pintar() {
 }
 
 // ---------- HOY ----------
+const esDeDaniel = (t) => /^daniel\s*:/i.test(t.titulo || "");
 function tareasParaHoy() {
   const hoy = hoyISO();
-  return tareas.filter((t) =>
+  return tareas.filter((t) => (esAdmin() || !esDeDaniel(t)) &&
     (t.estado === "pendiente" && t.fecha <= hoy) ||
     (t.estado === "pospuesta" && (t.pospuesta_a || t.fecha) <= hoy));
 }
 
 function hechasHoy() {
   const hoy = hoyISO();
-  return tareas.filter((t) => ["hecha", "no_se_puede", "pospuesta"].includes(t.estado) && t.actualizado_en &&
+  return tareas.filter((t) => (esAdmin() || !esDeDaniel(t)) && ["hecha", "no_se_puede", "pospuesta"].includes(t.estado) && t.actualizado_en &&
     new Date(t.actualizado_en).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) === hoy &&
     !(t.estado === "pospuesta" && (t.pospuesta_a || "") <= hoy));
 }
