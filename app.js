@@ -187,7 +187,7 @@ function tarjetaTarea(t) {
   if (t.telefono) botones.push(`<a class="boton principal" href="tel:${esc(t.telefono.replace(/\s/g, ""))}">📞 Llamar ahora</a>`);
   if (t.direccion && !paradas.length) botones.push(`<a class="boton ${t.telefono ? "" : "principal"}" target="_blank" rel="noopener" href="${mapa(t.direccion)}">🗺️ Cómo llegar</a>`);
   if (t.enlace) botones.push(`<a class="boton ${t.telefono || t.direccion ? "" : "principal"}" target="_blank" rel="noopener" href="${esc(t.enlace)}">🌐 Abrir la página</a>`);
-  botones.push(`<button class="boton ayuda" data-accion="ayuda" data-id="${t.id}">🙋 Pedir ayuda a Daniel</button>`);
+  if (t.tipo !== "hecho") botones.push(`<button class="boton ayuda" data-accion="ayuda" data-id="${t.id}">🙋 Pedir ayuda a Daniel</button>`);
 
   const estado = t.tipo === "hecho"
     ? `<div class="estado-botones" style="grid-template-columns:1fr"><button class="boton b-hecho" data-accion="hecha" data-id="${t.id}"><span class="ic">👍</span>Entendido</button></div>`
@@ -211,7 +211,7 @@ function tarjetaTarea(t) {
     ${t.direccion && !paradas.length ? `<div class="tarea-texto">📍 ${esc(t.direccion)}</div>` : ""}
     ${htmlParadas}
     ${t.guion ? `<details class="guion"><summary>💬 Qué decir</summary><p>${esc(t.guion)}</p></details>` : ""}
-    <div class="acciones">${botones.join("")}</div>
+    ${botones.length ? `<div class="acciones">${botones.join("")}</div>` : ""}
     ${estado}
   </article>`;
 }
