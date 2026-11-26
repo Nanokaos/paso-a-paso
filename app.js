@@ -435,7 +435,10 @@ window.pasoAPaso = {
     if (!esAdmin()) throw new Error("Solo el administrador puede cargar datos");
     const res = { tareasNuevas: 0, candidaturas: 0, informe: false, aviso: null, errores: [] };
     if (datos.tareas?.length) {
-      const { data, error } = await sb.from("tareas").upsert(datos.tareas, { onConflict: "clave", ignoreDuplicates: true }).select("id");
+      const base = { descripcion: null, empresa: null, pueblo: null, direccion: null, horario: null, telefono: null,
+        enlace: null, guion: null, prioridad: 3, opcional: false, origen: null };
+      const filas = datos.tareas.map((t) => ({ ...base, ...t }));
+      const { data, error } = await sb.from("tareas").upsert(filas, { onConflict: "clave", ignoreDuplicates: true }).select("id");
       if (error) res.errores.push("tareas: " + error.message); else res.tareasNuevas = data.length;
     }
     if (datos.candidaturas?.length) {
