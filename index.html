@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <!-- Detalle de naturaleza: ramita discreta en la cabecera -->
@@ -102,22 +102,15 @@
     </nav>
   </div>
 
-  <!-- Ventana "No se puede" -->
-  <dialog id="dlg-motivo">
-    <h3>¿Qué ha pasado?</h3>
-    <div class="motivos">
-      <button data-motivo="Estaba cerrado">Estaba cerrado</button>
-      <button data-motivo="No me lo cogen">No me lo cogen</button>
-      <button data-motivo="Ya no buscan a nadie">Ya no buscan a nadie</button>
-      <button data-motivo="No me interesa">No me interesa</button>
-      <button data-motivo="No he podido ir">No he podido ir</button>
-      <button data-motivo="Otro motivo">Otro motivo</button>
-    </div>
+  <!-- Ventana de opciones de un toque -->
+  <dialog id="dlg-opciones">
+    <h3 id="dlg-titulo"></h3>
+    <div class="motivos" id="dlg-lista"></div>
     <button class="boton" id="dlg-cancelar">Volver</button>
   </dialog>
 
   <div id="toast" class="toast oculto"></div>
 
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

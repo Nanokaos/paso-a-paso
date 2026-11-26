@@ -204,3 +204,11 @@ dialog .boton { width: 100%; }
 .parada-dir { color: var(--suave); font-size: 16px; margin-top: 2px; }
 .parada-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .parada-botones .boton { flex: 1; min-width: 130px; }
+
+.progreso { margin-top: 12px; font-weight: 800; color: var(--verde-osc); background: var(--verde-claro); display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 15px; }
+.parada-fin { opacity: 0.75; }
+.parada-fin .parada-num { background: var(--verde); }
+.parada-estado { margin-top: 6px; font-weight: 700; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.parada-estado .deshacer { font: inherit; font-size: 15px; background: none; border: none; color: var(--suave); text-decoration: underline; cursor: pointer; }
+.parada-botones .b-hecho { background: var(--verde); border-color: var(--verde); color: #fff; }
+.parada-botones .b-no { color: var(--rojo); }

@@ -1,6 +1,6 @@
 // Service worker de "Paso a paso": funciona sin conexión (interfaz) y muestra los avisos.
-const CACHE = "paso-a-paso-v6";
-const ARCHIVOS = ["./", "./index.html", "./styles.css?v=6", "./app.js?v=6", "./config.js?v=6", "./manifest.webmanifest",
+const CACHE = "paso-a-paso-v7";
+const ARCHIVOS = ["./", "./index.html", "./styles.css?v=7", "./app.js?v=7", "./config.js?v=7", "./manifest.webmanifest",
   "./icons/icono-192.png", "./icons/icono-512.png"];
 
 self.addEventListener("install", (e) => {

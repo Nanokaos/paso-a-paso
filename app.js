@@ -1,6 +1,6 @@
 // Paso a paso — lógica de la app
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SUPABASE_URL, SUPABASE_KEY, FUNCION_AVISAR } from "./config.js?v=6";
+import { SUPABASE_URL, SUPABASE_KEY, FUNCION_AVISAR } from "./config.js?v=7";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "paso-a-paso-sesion" },
@@ -155,33 +155,66 @@ function hechasHoy() {
     !(t.estado === "pospuesta" && (t.pospuesta_a || "") <= hoy));
 }
 
+// Opciones de "cómo ha ido" y de "no se puede", según el tipo de tarea
+const RESULTADOS = {
+  llamar: ["Me piden que mande el currículum por correo", "Me llamarán ellos", "¡Tengo una entrevista!", "Me han dicho que me pase a dejar el currículum", "No buscan a nadie ahora", "Sin novedad"],
+  ir: ["Les he dejado el currículum", "Me piden que lo mande por correo", "Me llamarán ellos", "¡Tengo una entrevista!", "No buscan a nadie ahora", "Sin novedad"],
+  entrevista: ["Ha ido bien", "Me llamarán ellos", "Me han dicho que no", "¡Me han cogido!"],
+  urgente: ["Hecho, sin novedad", "Me llamarán ellos", "¡Tengo una entrevista!", "Me piden que mande el currículum por correo"],
+};
+// accion: "otro_dia" = vuelve el próximo día laborable; "ayuda" = avisa a Daniel y se queda pendiente; "cerrar" = se cierra
+const MOTIVOS = {
+  llamar: [["No me lo cogen", "otro_dia"], ["Me han dicho que llame otro día", "otro_dia"], ["Ya no buscan a nadie", "cerrar"], ["No me interesa", "cerrar"], ["El número no existe", "cerrar"]],
+  ir: [["Estaba cerrado", "otro_dia"], ["No he podido ir hoy", "otro_dia"], ["Ya no buscan a nadie", "cerrar"], ["No me interesa", "cerrar"]],
+  web: [["No sé hacerlo, que me ayude Daniel", "ayuda"], ["La web no funciona", "ayuda"], ["Ya estaba apuntada", "cerrar"], ["No me interesa", "cerrar"]],
+  entrevista: [["No he podido ir", "ayuda"], ["La han cambiado de día", "ayuda"], ["No me interesa", "cerrar"]],
+  urgente: [["No he podido", "otro_dia"], ["Necesito ayuda de Daniel", "ayuda"], ["No me interesa", "cerrar"]],
+  otro: [["Otro día", "otro_dia"], ["Necesito ayuda de Daniel", "ayuda"], ["No me interesa", "cerrar"]],
+};
+const motivosDe = (tipo) => MOTIVOS[tipo] || MOTIVOS.otro;
+
+const mapa = (dir) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dir)}&travelmode=driving`;
+const paradasDe = (t) => (Array.isArray(t.paradas) ? t.paradas.filter((p) => p && (p.direccion || p.nombre)) : []);
+const paradaResuelta = (p) => p.estado === "hecha" || p.estado === "no_se_puede";
+
 function tarjetaTarea(t) {
   const tipo = TIPOS[t.tipo] || TIPOS.otro;
   const lugar = [t.empresa, t.pueblo].filter(Boolean).join(" · ");
   const antigua = t.fecha < sumarDias(hoyISO(), -1) ? `<span class="antigua">De ${t.estado === "pospuesta" ? "otro día" : fechaCorta(t.fecha)}</span> ` : "";
+  const paradas = paradasDe(t);
   const botones = [];
-  const paradas = Array.isArray(t.paradas) ? t.paradas.filter((p) => p && (p.direccion || p.nombre)) : [];
-  const mapa = (dir) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dir)}&travelmode=driving`;
+
+  // Paradas de una ruta: cada una con su estado
   let htmlParadas = "";
   if (paradas.length) {
-    htmlParadas = `<ol class="paradas">${paradas.map((p, i) => `
-      <li class="parada">
-        <div class="parada-num">${i + 1}</div>
-        <div class="parada-info">
-          <div class="parada-nombre">${esc(p.nombre || "Parada " + (i + 1))}</div>
-          ${p.direccion ? `<div class="parada-dir">📍 ${esc(p.direccion)}</div>` : ""}
-          ${p.nota ? `<div class="parada-dir">${esc(p.nota)}</div>` : ""}
-          <div class="parada-botones">
-            ${p.direccion ? `<a class="boton pequeno principal" target="_blank" rel="noopener" href="${mapa(p.direccion)}">🗺️ Cómo llegar</a>` : ""}
-            ${p.telefono ? `<a class="boton pequeno" href="tel:${esc(String(p.telefono).replace(/\s/g, ""))}">📞 Llamar</a>` : ""}
+    const hechas = paradas.filter(paradaResuelta).length;
+    htmlParadas = `${hechas ? `<div class="progreso">${hechas} de ${paradas.length} ${hechas === 1 ? "hecha" : "hechas"}</div>` : ""}
+      <ol class="paradas">${paradas.map((p, i) => {
+        const fin = paradaResuelta(p);
+        return `<li class="parada ${fin ? "parada-fin" : ""}">
+          <div class="parada-num">${p.estado === "hecha" ? "✓" : p.estado === "no_se_puede" ? "✗" : i + 1}</div>
+          <div class="parada-info">
+            <div class="parada-nombre">${esc(p.nombre || "Parada " + (i + 1))}</div>
+            ${p.direccion ? `<div class="parada-dir">📍 ${esc(p.direccion)}</div>` : ""}
+            ${p.nota ? `<div class="parada-dir">${esc(p.nota)}</div>` : ""}
+            ${fin ? `<div class="parada-estado">${p.estado === "hecha" ? "✓ " + esc(p.resultado || "Hecho") : "✗ " + esc(p.motivo || "No se pudo")}
+                 <button class="deshacer" data-accion="parada-deshacer" data-id="${t.id}" data-i="${i}">Deshacer</button></div>`
+              : `<div class="parada-botones">
+                  ${p.direccion ? `<a class="boton pequeno" target="_blank" rel="noopener" href="${mapa(p.direccion)}">🗺️ Cómo llegar</a>` : ""}
+                  ${p.telefono ? `<a class="boton pequeno" href="tel:${esc(String(p.telefono).replace(/\s/g, ""))}">📞 Llamar</a>` : ""}
+                </div>
+                <div class="parada-botones">
+                  <button class="boton pequeno b-hecho" data-accion="parada-hecha" data-id="${t.id}" data-i="${i}">✓ He ido</button>
+                  <button class="boton pequeno b-no" data-accion="parada-no" data-id="${t.id}" data-i="${i}">✗ No he podido</button>
+                </div>`}
           </div>
-        </div>
-      </li>`).join("")}</ol>`;
-    const conDir = paradas.filter((p) => p.direccion);
-    if (conDir.length > 1) {
-      const destino = conDir[conDir.length - 1].direccion;
-      const puntos = conDir.slice(0, -1).map((p) => p.direccion).join("|");
-      botones.push(`<a class="boton principal" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}&waypoints=${encodeURIComponent(puntos)}&travelmode=driving">🚗 Ver la ruta completa (${conDir.length} paradas)</a>`);
+        </li>`;
+      }).join("")}</ol>`;
+    const pendientes = paradas.filter((p) => !paradaResuelta(p) && p.direccion);
+    if (pendientes.length > 1) {
+      const destino = pendientes[pendientes.length - 1].direccion;
+      const puntos = pendientes.slice(0, -1).map((p) => p.direccion).join("|");
+      botones.push(`<a class="boton principal" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}&waypoints=${encodeURIComponent(puntos)}&travelmode=driving">🚗 Ver la ruta (${pendientes.length} paradas)</a>`);
     }
   }
   if (t.telefono) botones.push(`<a class="boton principal" href="tel:${esc(t.telefono.replace(/\s/g, ""))}">📞 Llamar ahora</a>`);
@@ -189,13 +222,21 @@ function tarjetaTarea(t) {
   if (t.enlace) botones.push(`<a class="boton ${t.telefono || t.direccion ? "" : "principal"}" target="_blank" rel="noopener" href="${esc(t.enlace)}">🌐 Abrir la página</a>`);
   if (t.tipo !== "hecho") botones.push(`<button class="boton ayuda" data-accion="ayuda" data-id="${t.id}">🙋 Pedir ayuda a Daniel</button>`);
 
-  const estado = t.tipo === "hecho"
-    ? `<div class="estado-botones" style="grid-template-columns:1fr"><button class="boton b-hecho" data-accion="hecha" data-id="${t.id}"><span class="ic">👍</span>Entendido</button></div>`
-    : `<div class="estado-botones">
+  let estado;
+  if (t.tipo === "hecho") {
+    estado = `<div class="estado-botones" style="grid-template-columns:1fr"><button class="boton b-hecho" data-accion="hecha" data-id="${t.id}"><span class="ic">👍</span>Entendido</button></div>`;
+  } else if (paradas.length) {
+    estado = `<div class="estado-botones" style="grid-template-columns:1fr 1fr">
+        <button class="boton b-manana" data-accion="manana" data-id="${t.id}"><span class="ic">⏰</span>Lo que falta, otro día</button>
+        <button class="boton b-no" data-accion="ruta-no" data-id="${t.id}"><span class="ic">✗</span>Hoy no puedo ir</button>
+      </div>`;
+  } else {
+    estado = `<div class="estado-botones">
         <button class="boton b-hecho" data-accion="hecha" data-id="${t.id}"><span class="ic">✓</span>Hecho</button>
         <button class="boton b-no" data-accion="no" data-id="${t.id}"><span class="ic">✗</span>No se puede</button>
         <button class="boton b-manana" data-accion="manana" data-id="${t.id}"><span class="ic">⏰</span>Otro día</button>
       </div>`;
+  }
 
   return `<article class="tarjeta tarea tipo-${esc(t.tipo)}">
     <div class="tarea-cabeza">
@@ -242,7 +283,7 @@ function pintarHoy() {
   const hechas = hechasHoy();
   $("#hechas").classList.toggle("oculto", !hechas.length);
   $("#lista-hechas").innerHTML = hechas.map((t) => {
-    const marca = t.estado === "hecha" ? "✓ Hecho" : t.estado === "no_se_puede" ? `✗ ${esc(t.motivo || "No se pudo")}` : "⏰ Para otro día";
+    const marca = t.estado === "hecha" ? "✓ " + esc(t.resultado && t.resultado !== "Hecho, sin novedad" ? t.resultado : "Hecho") : t.estado === "no_se_puede" ? `✗ ${esc(t.motivo || "No se pudo")}` : "⏰ Para otro día";
     return `<div class="hecha-item"><div><div class="marca">${marca}</div><div>${esc(t.titulo)}</div></div>
       <button class="deshacer" data-accion="deshacer" data-id="${t.id}">Deshacer</button></div>`;
   }).join("");
@@ -257,43 +298,137 @@ function pintarHoy() {
 }
 
 // ---------- Cambiar estado ----------
-let tareaMotivo = null;
+// Ventana de opciones de un toque. Devuelve el texto elegido o null.
+function elegir(titulo, opciones) {
+  return new Promise((resolver) => {
+    const dlg = $("#dlg-opciones");
+    $("#dlg-titulo").textContent = titulo;
+    $("#dlg-lista").innerHTML = opciones.map((o, i) => `<button data-op="${i}">${esc(o)}</button>`).join("");
+    const cerrar = (valor) => { dlg.close(); resolver(valor); };
+    $("#dlg-lista").onclick = (e) => { const b = e.target.closest("[data-op]"); if (b) cerrar(opciones[Number(b.dataset.op)]); };
+    $("#dlg-cancelar").onclick = () => cerrar(null);
+    dlg.showModal();
+  });
+}
+
+const avisarDaniel = (titulo, cuerpo) => { if (!esAdmin()) enviarAviso({ titulo, cuerpo, para: "admin" }); };
 
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-accion]");
   if (!b) return;
   const t = tareas.find((x) => x.id === b.dataset.id);
+  if (!t) return;
   const accion = b.dataset.accion;
-  if (accion === "ayuda" && t) {
+  const nombre = [t.titulo, t.empresa].filter(Boolean).join(" · ");
+
+  if (accion === "ayuda") {
     b.disabled = true;
-    const r = await enviarAviso({ titulo: `🙋 ${yo.nombre} necesita ayuda`, cuerpo: [t.titulo, t.empresa].filter(Boolean).join(" · "), para: "admin" });
+    const r = await enviarAviso({ titulo: `🙋 ${yo.nombre} necesita ayuda`, cuerpo: nombre, para: "admin" });
     toast(r.startsWith("Avisos enviados") ? "✓ Le he avisado a Daniel" : "No se ha podido avisar. Llámale.");
     setTimeout(() => { b.disabled = false; }, 4000);
+    return;
   }
-  if (accion === "hecha" && t) await cambiarEstado(t, { estado: "hecha", motivo: null, pospuesta_a: null }, t.tipo === "hecho" ? "👍" : "✓ ¡Muy bien!");
-  if (accion === "manana" && t) await cambiarEstado(t, { estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()) }, "⏰ Lo verás el próximo día");
-  if (accion === "no" && t) { tareaMotivo = t; $("#dlg-motivo").showModal(); }
-  if (accion === "deshacer" && t) await cambiarEstado(t, { estado: "pendiente", motivo: null, pospuesta_a: null }, "Vuelve a estar en tu lista", false);
+
+  if (accion === "hecha") {
+    let resultado = null;
+    if (RESULTADOS[t.tipo]) {
+      resultado = await elegir("¡Bien! ¿Cómo ha ido?", RESULTADOS[t.tipo]);
+      if (resultado === null) return;
+    }
+    await guardar(t, { estado: "hecha", resultado, motivo: null, pospuesta_a: null }, t.tipo === "hecho" ? "👍" : "✓ ¡Muy bien!");
+    if (t.tipo !== "hecho") avisarDaniel(`${yo.nombre}: ✓ Hecho`, nombre + (resultado ? ` — ${resultado}` : ""));
+    return;
+  }
+
+  if (accion === "no") {
+    const opciones = motivosDe(t.tipo);
+    const motivo = await elegir("¿Qué ha pasado?", opciones.map((o) => o[0]));
+    if (motivo === null) return;
+    const tipoAccion = opciones.find((o) => o[0] === motivo)[1];
+    if (tipoAccion === "otro_dia") {
+      await guardar(t, { estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()), motivo }, "⏰ Lo volvemos a intentar otro día");
+      avisarDaniel(`${yo.nombre}: ⏰ ${motivo}`, nombre);
+    } else if (tipoAccion === "ayuda") {
+      await guardar(t, { motivo }, "✓ Le he avisado a Daniel");
+      enviarAviso({ titulo: `🙋 ${yo.nombre} necesita ayuda`, cuerpo: `${nombre} — ${motivo}`, para: "admin" });
+    } else {
+      await guardar(t, { estado: "no_se_puede", motivo, pospuesta_a: null }, "Apuntado. ¡No pasa nada!");
+      avisarDaniel(`${yo.nombre}: ✗ ${motivo}`, nombre);
+    }
+    return;
+  }
+
+  if (accion === "manana") {
+    await guardar(t, { estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()) }, "⏰ Lo verás el próximo día");
+    avisarDaniel(`${yo.nombre}: ⏰ Para otro día`, nombre);
+    return;
+  }
+
+  if (accion === "deshacer") {
+    const paradas = paradasDe(t).map((p) => ({ ...p, estado: null, resultado: null, motivo: null }));
+    await guardar(t, { estado: "pendiente", motivo: null, resultado: null, pospuesta_a: null, ...(paradas.length ? { paradas } : {}) }, "Vuelve a estar en tu lista");
+    return;
+  }
+
+  // ----- Rutas con paradas -----
+  if (accion.startsWith("parada-") || accion === "ruta-no") {
+    const paradas = paradasDe(t).map((p) => ({ ...p }));
+    if (accion === "ruta-no") {
+      const motivo = await elegir("¿Qué ha pasado?", ["No he podido ir hoy", "No me interesa esta ruta"]);
+      if (motivo === null) return;
+      if (motivo === "No he podido ir hoy") {
+        await guardar(t, { estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()), motivo }, "⏰ Lo que falta, otro día");
+      } else {
+        paradas.forEach((p) => { if (!paradaResuelta(p)) { p.estado = "no_se_puede"; p.motivo = motivo; } });
+        await cerrarRuta(t, paradas, motivo);
+      }
+      avisarDaniel(`${yo.nombre}: ${motivo}`, nombre);
+      return;
+    }
+    const p = paradas[Number(b.dataset.i)];
+    if (!p) return;
+    if (accion === "parada-deshacer") { p.estado = null; p.resultado = null; p.motivo = null; }
+    if (accion === "parada-hecha") {
+      const r = await elegir(`${p.nombre || "Parada"}: ¿cómo ha ido?`, RESULTADOS.ir);
+      if (r === null) return;
+      p.estado = "hecha"; p.resultado = r; p.fecha = hoyISO();
+      avisarDaniel(`${yo.nombre}: ✓ ${p.nombre || "Parada"}`, r);
+    }
+    if (accion === "parada-no") {
+      const opciones = MOTIVOS.ir;
+      const m = await elegir(`${p.nombre || "Parada"}: ¿qué ha pasado?`, opciones.map((o) => o[0]));
+      if (m === null) return;
+      if (opciones.find((o) => o[0] === m)[1] === "otro_dia") {
+        p.nota = m + " (" + fechaCorta(hoyISO()) + ")";
+        avisarDaniel(`${yo.nombre}: ⏰ ${p.nombre || "Parada"}`, m);
+        const quedan = paradas.filter((x) => !paradaResuelta(x));
+        if (quedan.length === 1) {
+          await guardar(t, { paradas, estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()) }, "⏰ Esa parada queda para otro día");
+        } else {
+          await guardar(t, { paradas }, "⏰ Esa parada queda para otro día. Puedes seguir con las demás.");
+        }
+        return;
+      } else { p.estado = "no_se_puede"; p.motivo = m; }
+      avisarDaniel(`${yo.nombre}: ✗ ${p.nombre || "Parada"}`, m);
+    }
+    if (paradas.every(paradaResuelta)) await cerrarRuta(t, paradas);
+    else await guardar(t, { paradas, estado: t.estado === "pospuesta" && t.pospuesta_a > hoyISO() ? t.estado : "pendiente" }, accion === "parada-deshacer" ? "Deshecho" : "✓ Apuntado");
+  }
 });
 
-$$("#dlg-motivo [data-motivo]").forEach((b) => b.addEventListener("click", async () => {
-  $("#dlg-motivo").close();
-  if (tareaMotivo) await cambiarEstado(tareaMotivo, { estado: "no_se_puede", motivo: b.dataset.motivo, pospuesta_a: null }, "Apuntado. ¡No pasa nada!");
-  tareaMotivo = null;
-}));
-$("#dlg-cancelar").addEventListener("click", () => $("#dlg-motivo").close());
+async function cerrarRuta(t, paradas, motivo = null) {
+  const alguna = paradas.some((p) => p.estado === "hecha");
+  await guardar(t, { paradas, estado: alguna ? "hecha" : "no_se_puede", resultado: alguna ? "Ruta terminada" : null, motivo: alguna ? null : (motivo || "No se pudo ninguna parada"), pospuesta_a: null },
+    alguna ? "🌿 ¡Ruta terminada!" : "Apuntado. ¡No pasa nada!");
+}
 
-async function cambiarEstado(t, cambios, mensaje, avisar = true) {
+async function guardar(t, cambios, mensaje) {
   const datos = { ...cambios, actualizado_por: yo.nombre, actualizado_en: new Date().toISOString() };
   const { error } = await sb.from("tareas").update(datos).eq("id", t.id);
   if (error) return toast("No se ha podido guardar. Prueba otra vez.");
   Object.assign(t, datos);
   pintar();
   toast(mensaje);
-  if (avisar && !esAdmin() && t.tipo !== "hecho") {
-    const txt = { hecha: "✓ Hecho", no_se_puede: "✗ No se puede (" + (cambios.motivo || "") + ")", pospuesta: "⏰ Para otro día" }[cambios.estado];
-    enviarAviso({ titulo: `${yo.nombre}: ${txt}`, cuerpo: t.titulo, para: "admin" });
-  }
 }
 
 // ---------- CANDIDATURAS ----------
@@ -373,7 +508,7 @@ function pintarDaniel() {
       <h3 style="margin-bottom:6px">Últimos 14 días</h3>
       ${historial.length ? historial.map((t) => `<div class="fila-historial">
         <span class="suave">${fechaCorta(t.fecha)}</span>
-        <span>${TIPOS[t.tipo]?.icono || ""} ${esc(t.titulo)}${t.motivo ? ` <em class="suave">(${esc(t.motivo)})</em>` : ""}</span>
+        <span>${TIPOS[t.tipo]?.icono || ""} ${esc(t.titulo)}${t.motivo ? ` <em class="suave">(${esc(t.motivo)})</em>` : ""}${t.resultado ? ` <em class="suave">— ${esc(t.resultado)}</em>` : ""}</span>
         <span>${{ pendiente: "⏳", hecha: "✓", no_se_puede: "✗", pospuesta: "⏰" }[t.estado] || ""}</span></div>`).join("") : '<p class="suave">Sin tareas todavía.</p>'}
     </div>
     <div class="tarjeta"><button class="boton" id="salir">Cerrar sesión</button></div>`;
@@ -480,7 +615,7 @@ window.pasoAPaso = {
   },
   // Estado de las tareas desde una fecha, para que el barrido diario sepa qué se hizo
   async estado(desde) {
-    const { data } = await sb.from("tareas").select("clave,fecha,tipo,titulo,empresa,pueblo,estado,motivo,pospuesta_a,actualizado_por,actualizado_en")
+    const { data } = await sb.from("tareas").select("clave,fecha,tipo,titulo,empresa,pueblo,telefono,estado,motivo,resultado,paradas,pospuesta_a,actualizado_por,actualizado_en")
       .gte("fecha", desde || sumarDias(hoyISO(), -30)).order("fecha");
     const { data: cands } = await sb.from("candidaturas").select("clave,fuente,empresa,puesto,localidad,estado,ultima_novedad,fecha_inscripcion");
     return { tareas: data, candidaturas: cands };
