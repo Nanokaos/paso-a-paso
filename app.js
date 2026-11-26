@@ -29,15 +29,6 @@ function toast(msg) {
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("oculto"), 2600);
 }
 
-function hablar(texto) {
-  if (!("speechSynthesis" in window)) return toast("Este móvil no puede leer en voz alta");
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texto);
-  u.lang = "es-ES"; u.rate = 0.95;
-  const voz = speechSynthesis.getVoices().find((v) => v.lang.startsWith("es"));
-  if (voz) u.voice = voz;
-  speechSynthesis.speak(u);
-}
 
 // Markdown sencillo para los informes
 function md(texto) {
@@ -172,7 +163,7 @@ function tarjetaTarea(t) {
   if (t.telefono) botones.push(`<a class="boton principal" href="tel:${esc(t.telefono.replace(/\s/g, ""))}">📞 Llamar ahora</a>`);
   if (t.direccion) botones.push(`<a class="boton ${t.telefono ? "" : "principal"}" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.direccion)}">🗺️ Cómo llegar</a>`);
   if (t.enlace) botones.push(`<a class="boton ${t.telefono || t.direccion ? "" : "principal"}" target="_blank" rel="noopener" href="${esc(t.enlace)}">🌐 Abrir la página</a>`);
-  botones.push(`<button class="boton" data-accion="leer" data-id="${t.id}">🔊 Escuchar</button>`);
+  botones.push(`<button class="boton ayuda" data-accion="ayuda" data-id="${t.id}">🙋 Pedir ayuda a Daniel</button>`);
 
   const estado = t.tipo === "hecho"
     ? `<div class="estado-botones" style="grid-template-columns:1fr"><button class="boton b-hecho" data-accion="hecha" data-id="${t.id}"><span class="ic">👍</span>Entendido</button></div>`
@@ -248,9 +239,11 @@ document.addEventListener("click", async (e) => {
   if (!b) return;
   const t = tareas.find((x) => x.id === b.dataset.id);
   const accion = b.dataset.accion;
-  if (accion === "leer" && t) {
-    hablar([TIPOS[t.tipo]?.etiqueta, t.titulo, t.empresa, t.pueblo, t.descripcion, t.horario && "Horario: " + t.horario,
-      t.direccion && "Dirección: " + t.direccion, t.guion && "Qué decir: " + t.guion].filter(Boolean).join(". "));
+  if (accion === "ayuda" && t) {
+    b.disabled = true;
+    const r = await enviarAviso({ titulo: `🙋 ${yo.nombre} necesita ayuda`, cuerpo: [t.titulo, t.empresa].filter(Boolean).join(" · "), para: "admin" });
+    toast(r.startsWith("Avisos enviados") ? "✓ Le he avisado a Daniel" : "No se ha podido avisar. Llámale.");
+    setTimeout(() => { b.disabled = false; }, 4000);
   }
   if (accion === "hecha" && t) await cambiarEstado(t, { estado: "hecha", motivo: null, pospuesta_a: null }, t.tipo === "hecho" ? "👍" : "✓ ¡Muy bien!");
   if (accion === "manana" && t) await cambiarEstado(t, { estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()) }, "⏰ Lo verás el próximo día");
@@ -318,7 +311,7 @@ function pintarInforme() {
   const inf = informes.find((i) => i.fecha === informeElegido) || informes[0];
   const selector = `<div class="selector-dia"><label for="sel-inf">Día:</label><select id="sel-inf">${informes.map((i) =>
     `<option value="${i.fecha}" ${i.fecha === inf.fecha ? "selected" : ""}>${fechaBonita(i.fecha)}</option>`).join("")}</select>
-    <button class="boton pequeno" id="leer-informe">🔊 Escuchar</button></div>`;
+</div>`;
   let cuerpo = `<div class="tarjeta informe-texto">${md(inf.resumen_madre || "")}</div>`;
   if (esAdmin()) {
     if (inf.informe_daniel) cuerpo += `<div class="tarjeta informe-texto"><h3>Informe completo</h3>${md(inf.informe_daniel)}</div>`;
@@ -327,7 +320,6 @@ function pintarInforme() {
   if (inf.consejos) cuerpo += `<div class="tarjeta informe-texto"><h3>Consejos</h3>${md(inf.consejos)}</div>`;
   cont.innerHTML = selector + cuerpo;
   $("#sel-inf").addEventListener("change", (e) => { informeElegido = e.target.value; pintarInforme(); });
-  $("#leer-informe").addEventListener("click", () => hablar([inf.resumen_madre, inf.consejos].filter(Boolean).join(". ").replace(/[*#|]/g, "")));
 }
 
 // ---------- PANEL DANIEL ----------

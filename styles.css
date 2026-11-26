@@ -192,3 +192,5 @@ dialog .boton { width: 100%; }
   body { font-size: 17px; }
   main { padding-top: 26px; }
 }
+
+.boton.ayuda { color: var(--azul); border-color: #c9d8e6; background: var(--azul-claro); }
