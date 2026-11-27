@@ -196,6 +196,7 @@ function tarjetaTarea(t) {
           <div class="parada-num">${p.estado === "hecha" ? "✓" : p.estado === "no_se_puede" ? "✗" : i + 1}</div>
           <div class="parada-info">
             <div class="parada-nombre">${esc(p.nombre || "Parada " + (i + 1))}</div>
+            ${p.sobre ? `<div class="parada-sobre">🏢 ${esc(p.sobre)}</div>` : ""}
             ${p.direccion ? `<div class="parada-dir">📍 ${esc(p.direccion)}</div>` : ""}
             ${p.nota ? `<div class="parada-dir">${esc(p.nota)}</div>` : ""}
             ${fin ? `<div class="parada-estado">${p.estado === "hecha" ? "✓ " + esc(p.resultado || "Hecho") : "✗ " + esc(p.motivo || "No se pudo")}
@@ -249,6 +250,7 @@ function tarjetaTarea(t) {
         ${lugar ? `<div class="tarea-lugar">${esc(lugar)}</div>` : ""}
       </div>
     </div>
+    ${t.sobre_empresa ? `<div class="sobre-empresa"><strong>🏢 Qué es ${esc(t.empresa || "esta empresa")}</strong>${esc(t.sobre_empresa)}</div>` : ""}
     ${t.descripcion ? `<div class="tarea-texto">${esc(t.descripcion).replace(/\n/g, "<br>")}</div>` : ""}
     ${t.horario ? `<div class="tarea-texto">🕒 ${esc(t.horario)}</div>` : ""}
     ${t.direccion && !paradas.length ? `<div class="tarea-texto">📍 ${esc(t.direccion)}</div>` : ""}
@@ -292,7 +294,7 @@ function pintarHoy() {
 
   // Ánimo semanal
   const lunes = (() => { const d = new Date(hoy + "T12:00:00"); const dia = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dia); return d.toLocaleDateString("sv-SE"); })();
-  const semana = tareas.filter((t) => t.estado === "hecha" && t.tipo !== "hecho" && t.actualizado_en &&
+  const semana = tareas.filter((t) => t.estado === "hecha" && t.tipo !== "hecho" && !esDeDaniel(t) && t.actualizado_en &&
     new Date(t.actualizado_en).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) >= lunes).length;
   const animo = $("#animo");
   if (semana > 0) { animo.textContent = `🌱 Esta semana llevas ${semana} ${semana === 1 ? "cosa hecha" : "cosas hechas"}. ¡Muy bien!`; animo.classList.remove("oculto"); }
@@ -325,6 +327,7 @@ document.addEventListener("click", async (e) => {
 
   if (accion === "ayuda") {
     b.disabled = true;
+    await crearTareaAyuda(t, null);
     const r = await enviarAviso({ titulo: `🙋 ${yo.nombre} necesita ayuda`, cuerpo: nombre, para: "admin" });
     toast(r.startsWith("Avisos enviados") ? "✓ Le he avisado a Daniel" : "No se ha podido avisar. Llámale.");
     setTimeout(() => { b.disabled = false; }, 4000);
@@ -351,6 +354,7 @@ document.addEventListener("click", async (e) => {
       await guardar(t, { estado: "pospuesta", pospuesta_a: siguienteLaborable(hoyISO()), motivo }, "⏰ Lo volvemos a intentar otro día");
       avisarDaniel(`${yo.nombre}: ⏰ ${motivo}`, nombre);
     } else if (tipoAccion === "ayuda") {
+      await crearTareaAyuda(t, motivo);
       await guardar(t, { motivo }, "✓ Le he avisado a Daniel");
       enviarAviso({ titulo: `🙋 ${yo.nombre} necesita ayuda`, cuerpo: `${nombre} — ${motivo}`, para: "admin" });
     } else {
@@ -422,6 +426,28 @@ async function cerrarRuta(t, paradas, motivo = null) {
   const alguna = paradas.some((p) => p.estado === "hecha");
   await guardar(t, { paradas, estado: alguna ? "hecha" : "no_se_puede", resultado: alguna ? "Ruta terminada" : null, motivo: alguna ? null : (motivo || "No se pudo ninguna parada"), pospuesta_a: null },
     alguna ? "🌿 ¡Ruta terminada!" : "Apuntado. ¡No pasa nada!");
+}
+
+// Cuando ella pide ayuda, a Daniel le aparece una tarea suya (ella no la ve).
+// Una por tarea y día: si pulsa varias veces no se duplica.
+async function crearTareaAyuda(t, motivo) {
+  if (esDeDaniel(t)) return;
+  const hoy = hoyISO();
+  const lineas = [
+    `${yo.nombre} ha pedido ayuda${motivo ? `: «${motivo}»` : "."}`,
+    `Tarea: ${t.titulo}`,
+    t.descripcion ? `Lo que tenía que hacer: ${t.descripcion}` : null,
+    "Cuando lo resuelvas con ella, márcala como hecha.",
+  ].filter(Boolean);
+  const { error } = await sb.from("tareas").upsert({
+    clave: `ayuda-${t.clave || t.id}-${hoy}`, fecha: hoy, tipo: "urgente", prioridad: 1, opcional: false,
+    titulo: `Daniel: ayudar con «${t.titulo}»`, descripcion: lineas.join("\n"),
+    empresa: t.empresa || null, pueblo: t.pueblo || null, direccion: t.direccion || null, horario: t.horario || null,
+    telefono: t.telefono || null, enlace: t.enlace || null, guion: null, origen: "ayuda", paradas: null,
+    sobre_empresa: t.sobre_empresa || null, actualizado_por: yo.nombre, actualizado_en: new Date().toISOString(),
+  }, { onConflict: "clave", ignoreDuplicates: true });
+  if (error) console.warn("No se pudo crear la tarea de ayuda", error);
+  else if (esAdmin()) await cargarDatos();
 }
 
 async function guardar(t, cambios, mensaje) {
@@ -601,7 +627,7 @@ window.pasoAPaso = {
     const res = { tareasNuevas: 0, candidaturas: 0, informe: false, aviso: null, errores: [] };
     if (datos.tareas?.length) {
       const base = { descripcion: null, empresa: null, pueblo: null, direccion: null, horario: null, telefono: null,
-        enlace: null, guion: null, prioridad: 3, opcional: false, origen: null, paradas: null };
+        enlace: null, guion: null, prioridad: 3, opcional: false, origen: null, paradas: null, sobre_empresa: null };
       const filas = datos.tareas.map((t) => ({ ...base, ...t }));
       const { data, error } = await sb.from("tareas").upsert(filas, { onConflict: "clave", ignoreDuplicates: true }).select("id");
       if (error) res.errores.push("tareas: " + error.message); else res.tareasNuevas = data.length;
@@ -628,7 +654,7 @@ window.pasoAPaso = {
   },
   // Estado de las tareas desde una fecha, para que el barrido diario sepa qué se hizo
   async estado(desde) {
-    const { data } = await sb.from("tareas").select("clave,fecha,tipo,titulo,empresa,pueblo,telefono,estado,motivo,resultado,paradas,pospuesta_a,actualizado_por,actualizado_en")
+    const { data } = await sb.from("tareas").select("clave,fecha,tipo,titulo,empresa,pueblo,telefono,estado,motivo,resultado,paradas,pospuesta_a,actualizado_por,actualizado_en,origen")
       .gte("fecha", desde || sumarDias(hoyISO(), -30)).order("fecha");
     const { data: cands } = await sb.from("candidaturas").select("clave,fuente,empresa,puesto,localidad,estado,ultima_novedad,fecha_inscripcion");
     return { tareas: data, candidaturas: cands };

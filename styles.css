@@ -219,3 +219,8 @@ dialog .boton { width: 100%; }
 .pregunta { background: #fff; border-radius: 12px; padding: 10px 12px; }
 .p-q { font-weight: 800; }
 .p-r { margin-top: 4px; }
+
+/* Qué es esta empresa */
+.sobre-empresa { background: #eef4ec; border-left: 4px solid var(--verde); border-radius: 12px; padding: 10px 14px; margin: 10px 0; font-size: 1.02rem; line-height: 1.45; }
+.sobre-empresa strong { display: block; color: var(--verde); margin-bottom: 2px; }
+.parada-sobre { font-size: .95rem; color: #4a5a4c; margin: 2px 0 4px; line-height: 1.4; }

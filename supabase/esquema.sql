@@ -99,7 +99,8 @@ create policy tareas_leer on public.tareas for select to authenticated using (pu
 drop policy if exists tareas_actualizar on public.tareas;
 create policy tareas_actualizar on public.tareas for update to authenticated using (public.es_miembro()) with check (public.es_miembro());
 drop policy if exists tareas_crear on public.tareas;
-create policy tareas_crear on public.tareas for insert to authenticated with check (public.es_admin());
+create policy tareas_crear on public.tareas for insert to authenticated
+  with check (public.es_admin() or (public.es_miembro() and titulo ilike 'Daniel:%' and origen = 'ayuda'));
 drop policy if exists tareas_borrar on public.tareas;
 create policy tareas_borrar on public.tareas for delete to authenticated using (public.es_admin());
 
@@ -121,3 +122,6 @@ create policy push_propias on public.suscripciones_push for all to authenticated
 
 create index if not exists tareas_fecha_idx on public.tareas (fecha);
 create index if not exists tareas_estado_idx on public.tareas (estado);
+
+-- Ampliaciones
+alter table public.tareas add column if not exists sobre_empresa text;
